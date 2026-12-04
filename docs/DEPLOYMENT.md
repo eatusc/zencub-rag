@@ -293,10 +293,14 @@ immediately instead of getting a targeted-retrieval attempt.
 ```bash
 npm run typecheck && npm run lint && npm test
 ./scripts/deploy/build.sh
-launchctl kickstart -k gui/$(id -u)/local.zencub-rag-public
-launchctl kickstart -k gui/$(id -u)/local.zencub-rag-instructors
-launchctl kickstart -k gui/$(id -u)/local.zencub-rag-demo
+~/.local/bin/jobkick -k local.zencub-rag-public
+~/.local/bin/jobkick -k local.zencub-rag-instructors
+~/.local/bin/jobkick -k local.zencub-rag-demo
+~/.local/bin/jobkick -k local.zencub-rag-mcp
 ```
+
+`jobkick` is used because a surface may run as a system LaunchDaemon, which a
+`gui/` kickstart does not reach.
 
 `build.sh` builds three times, because `APP_MODE` is inlined into the middleware
 bundle at build time and because the dev server keeps rewriting plain `.next`.

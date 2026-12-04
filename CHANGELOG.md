@@ -2,6 +2,11 @@
 
 Notable changes to this project. Routine fixes and refactors are not listed.
 
+## 2026-12-03
+
+### Changed
+- `deploy.sh` can restart surfaces that run as system LaunchDaemons: it ends the old process, lets launchd start the new one, and fails the deploy if no new process appears within 60 seconds.
+
 ## 2026-11-23
 
 ### Changed
