@@ -95,8 +95,35 @@ DEPLOY_WILL_RESTART=1 ./scripts/deploy/build.sh
 #
 # A missing job warns loudly and continues. A job that IS installed and fails
 # to restart is still a hard failure, because that one is real.
+#
+# A surface may also be a root LaunchDaemon running as this user (moved there
+# 2026-12 so the servers survive a desktop logout). `kickstart` on system/ needs
+# root, but the process is ours: SIGTERM it and launchd's KeepAlive starts it on
+# the new build, which is what `kickstart -k` does. Wait for the new pid so a
+# job that does not come back is a hard failure, like a failed kickstart.
+restart_system_daemon() {
+  local label="$1" old new i
+  old="$(launchctl print "system/$label" 2>/dev/null | awk '/^\tpid = /{print $3; exit}')"
+  if [ -n "$old" ]; then
+    kill -TERM "$old" 2>/dev/null || true
+  fi
+  for i in $(seq 1 60); do
+    new="$(launchctl print "system/$label" 2>/dev/null | awk '/^\tpid = /{print $3; exit}')"
+    if [ -n "$new" ] && [ "$new" != "$old" ]; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "    ERROR: $label (system daemon) did not come back within 60s" >&2
+  return 1
+}
+
 restart_surface() {
   local label="$1"
+  if launchctl print "system/$label" >/dev/null 2>&1; then
+    restart_system_daemon "$label"
+    return
+  fi
   if ! launchctl print "gui/$UID_NUM/$label" >/dev/null 2>&1; then
     echo "    WARNING: $label is not installed; skipping its restart."
     echo "             Install it with:"
