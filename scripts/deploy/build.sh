@@ -44,8 +44,8 @@ if [ -z "${DEPLOY_WILL_RESTART:-}" ]; then
   echo "    The servers are still on the previous build."
   echo "    Prefer scripts/deploy/deploy.sh, which builds and restarts as one step."
   echo "    To restart these builds by hand:"
-  echo "    launchctl kickstart -k gui/$(id -u)/local.zencub-rag-public"
-  echo "    launchctl kickstart -k gui/$(id -u)/local.zencub-rag-instructors"
-  echo "    launchctl kickstart -k gui/$(id -u)/local.zencub-rag-demo"
-  echo "    launchctl kickstart -k gui/$(id -u)/local.zencub-rag-mcp"
+  echo "    ~/.local/bin/jobkick -k local.zencub-rag-public"
+  echo "    ~/.local/bin/jobkick -k local.zencub-rag-instructors"
+  echo "    ~/.local/bin/jobkick -k local.zencub-rag-demo"
+  echo "    ~/.local/bin/jobkick -k local.zencub-rag-mcp"
 fi
