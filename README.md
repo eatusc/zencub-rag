@@ -78,7 +78,7 @@ Every variable is documented in [.env.example](.env.example). Summary:
 | `OPENAI_API_KEY`, `OPENROUTER_API_KEY` | Model providers |
 | `RAG_ANALYZE_MODEL`, `RAG_ANSWER_MODEL`, `RAG_EMBEDDING_MODEL`, `RAG_RERANK_MODEL`, `RAG_RERANK` | Analysis, answer, embedding, and reranking models |
 | `RAG_OPENROUTER_MODEL`, `RAG_OPENROUTER_BASE_URL` | OpenRouter model and endpoint |
-| `RAG_QWEN_BASE_URL`, `RAG_QWEN_MODEL` | Local model served through an OpenAI-compatible endpoint (for example Ollama) |
+| `RAG_QWEN_BASE_URL`, `RAG_QWEN_MODEL`, `RAG_QWEN_REASONING` | Local model served through an OpenAI-compatible endpoint (for example Ollama); the reasoning level defaults to `low`, `off` sends none |
 | `RAG_CLAUDE_BIN`, `RAG_CLAUDE_MODEL` | Optional local Claude Code CLI provider |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASEURL` | Optional Langfuse tracing; tracing is skipped when unset |
 | `LANGFUSE_PUBLIC_URL`, `LANGFUSE_PROJECT` | Optional: browser-clickable trace-link host (when it differs from `LANGFUSE_BASEURL`) and the project label in the Langfuse tab |

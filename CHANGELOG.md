@@ -2,6 +2,11 @@
 
 Notable changes to this project. Routine fixes and refactors are not listed.
 
+## 2026-12-11
+
+### Changed
+- Local Qwen now defaults to Qwen 4: model `qwen4-local` at `http://127.0.0.1:9352/v1` (the `local.ollama-qwen4` service), in place of `qwen3.6:35b-mlx` on port 11434. The new `RAG_QWEN_REASONING` variable sets the thinking level (default `low`, `off` sends none). To roll back, set `RAG_QWEN_BASE_URL=http://localhost:11434/v1`, `RAG_QWEN_MODEL=qwen3.6:35b-mlx` and `RAG_QWEN_REASONING=off`.
+
 ## 2026-12-03
 
 ### Changed
