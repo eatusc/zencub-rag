@@ -142,6 +142,7 @@ export async function generateStructuredJson(
     model,
     temperature: options?.temperature ?? 0,
     response_format: { type: "json_object" },
+    ...qwenReasoning(provider, env),
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: JSON.stringify(input) },
@@ -158,17 +159,26 @@ export async function generateStructuredJson(
   };
 }
 
+/** Ollama /v1 reasoning_effort for Local Qwen when RAG_QWEN_REASONING is set (qwen4 cutover). */
+function qwenReasoning(provider: string, env: ServerEnv): Record<string, never> {
+  return provider === "qwen" && env.ragQwenReasoning
+    ? ({ reasoning_effort: env.ragQwenReasoning } as unknown as Record<string, never>)
+    : {};
+}
+
 async function generateViaOpenAICompatible(
   query: string,
   sources: RagSource[],
   client: OpenAI,
   model: string,
   conversation: RagConversationTurn[],
+  extra: Record<string, never> = {},
 ): Promise<GeneratedAnswer> {
   const completion = await client.chat.completions.create({
     model,
     temperature: 0.2,
     response_format: { type: "json_object" },
+    ...extra,
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: userContent(query, sources, conversation) },
@@ -251,7 +261,7 @@ export async function generateAnswer(
   }
   if (provider === "qwen") {
     const client = openAICompatibleClient(provider, env);
-    return generateViaOpenAICompatible(query, sources, client, env.ragQwenModel, conversation);
+    return generateViaOpenAICompatible(query, sources, client, env.ragQwenModel, conversation, qwenReasoning("qwen", env));
   }
   if (provider === "openrouter") {
     const client = openAICompatibleClient(provider, env);

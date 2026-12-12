@@ -18,6 +18,7 @@ type ServerEnv = {
   ragCompareLocalSemantic: boolean;
   ragQwenBaseUrl: string;
   ragQwenModel: string;
+  ragQwenReasoning: string;
   ragOpenRouterBaseUrl: string;
   ragOpenRouterModel: string;
   ragClaudeBin: string;
@@ -72,8 +73,13 @@ export function getServerEnv(): ServerEnv {
     // Vector retrieval for Local Qwen comparisons; "off" means strict zero-paid mode.
     ragCompareLocalSemantic: process.env.RAG_COMPARE_LOCAL_SEMANTIC !== "off",
     // Local Qwen served by Ollama's OpenAI-compatible endpoint on the Mac Studio.
-    ragQwenBaseUrl: process.env.RAG_QWEN_BASE_URL ?? "http://localhost:11434/v1",
-    ragQwenModel: process.env.RAG_QWEN_MODEL ?? "qwen3.6:35b-mlx",
+    // Local Qwen = Qwen 4 on local.ollama-qwen4 (bd al-8sh, 2026-12-12). Rollback:
+    // RAG_QWEN_BASE_URL=http://localhost:11434/v1 RAG_QWEN_MODEL=qwen3.6:35b-mlx RAG_QWEN_REASONING=off
+    ragQwenBaseUrl: process.env.RAG_QWEN_BASE_URL ?? "http://127.0.0.1:9352/v1",
+    ragQwenModel: process.env.RAG_QWEN_MODEL ?? "qwen4-local",
+    // Thinking level for Local Qwen, sent as reasoning_effort: low (default) |
+    // medium | high; "off" = not sent (the old model only).
+    ragQwenReasoning: ((r) => (r === "off" ? "" : r))((process.env.RAG_QWEN_REASONING ?? "low").trim()),
     ragOpenRouterBaseUrl: process.env.RAG_OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1",
     ragOpenRouterModel: process.env.RAG_OPENROUTER_MODEL ?? "qwen/qwen3-235b-a22b-2507",
     // Claude Code CLI. Empty model => CLI's own default.
