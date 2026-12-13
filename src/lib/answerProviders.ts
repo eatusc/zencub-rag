@@ -1,7 +1,7 @@
 // Server-only: answer generation + provider detection.
 // Imports node:child_process (Claude CLI) and openai — never import this from a
 // client component. Client-safe types live in "@/lib/providers".
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import OpenAI from "openai";
 import type { getServerEnv } from "@/lib/env";
 import { coerceAnswer, type RagSource } from "@/lib/ragUtils";
@@ -93,6 +93,50 @@ function extractJson(text: string): unknown {
   }
 }
 
+// Quality alarm for Local Qwen (agent-library qwen-quality.py, bd al-n18): every
+// Local Qwen answer is reported; invalid JSON or a truncated answer pages Eric on
+// Telegram once per 12 hours. extractJson() turns bad JSON into {} silently, so
+// without this a broken model looks like an empty answer. Fire-and-forget: the
+// report never delays or fails a user's answer. Off under vitest.
+const QWEN_QUALITY = process.env.QWEN_QUALITY_SCRIPT
+  ?? "/Users/elai/code/agent-library/adapters/launchd/qwen-quality.py";
+
+export function qwenOutputCheck(text: string, finishReason: string | null | undefined): { ok: boolean; reason: string } {
+  if (finishReason === "length") return { ok: false, reason: "answer hit the token cap (truncated)" };
+  const withoutThink = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  if (!withoutThink) return { ok: false, reason: "empty answer" };
+  const fenced = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const body = (fenced ? fenced[1] : withoutThink).trim();
+  const start = body.indexOf("{");
+  const end = body.lastIndexOf("}");
+  if (start === -1 || end < start) return { ok: false, reason: "no JSON object in the answer" };
+  try {
+    JSON.parse(body.slice(start, end + 1));
+    return { ok: true, reason: "" };
+  } catch (error) {
+    return { ok: false, reason: `invalid JSON: ${(error as Error).message}`.slice(0, 160) };
+  }
+}
+
+export function reportQwenQuality(ok: boolean, secs: number, reason = "", detail = ""): void {
+  if (process.env.VITEST || process.env.NODE_ENV === "test" || process.env.QWEN_QUALITY_DISABLE === "1") return;
+  try {
+    const args = [QWEN_QUALITY, "event", "--job", "zencub-rag", "--secs", secs.toFixed(2)];
+    args.push(...(ok ? ["--ok"] : ["--fail", reason, "--detail", detail.slice(0, 300)]));
+    const child = spawn("/usr/bin/python3", args, { detached: true, stdio: "ignore" });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    // Reporting must never break an answer.
+  }
+}
+
+function checkQwen(provider: string, started: number, content: string, finishReason: string | null | undefined): void {
+  if (provider !== "qwen") return;
+  const { ok, reason } = qwenOutputCheck(content, finishReason);
+  reportQwenQuality(ok, (Date.now() - started) / 1000, reason, JSON.stringify(content.slice(0, 200)));
+}
+
 // Without an explicit timeout the SDK waits forever, so one hung provider
 // holds the HTTP request, its LangGraph checkpoint, and a socket open with
 // nothing to release them. Local Qwen is slow by nature (~45s a call), so it
@@ -138,6 +182,7 @@ export async function generateStructuredJson(
 ): Promise<StructuredGeneration> {
   const model = providerModel(provider, env);
   const client = openAICompatibleClient(provider, env, options?.openaiClient);
+  const started = Date.now();
   const completion = await client.chat.completions.create({
     model,
     temperature: options?.temperature ?? 0,
@@ -148,6 +193,7 @@ export async function generateStructuredJson(
       { role: "user", content: JSON.stringify(input) },
     ],
   });
+  checkQwen(provider, started, completion.choices[0]?.message.content ?? "", completion.choices[0]?.finish_reason);
   return {
     value: extractJson(completion.choices[0]?.message.content ?? "{}"),
     usage: tokenUsage(
@@ -173,7 +219,9 @@ async function generateViaOpenAICompatible(
   model: string,
   conversation: RagConversationTurn[],
   extra: Record<string, never> = {},
+  provider: AnswerProvider = "openai",
 ): Promise<GeneratedAnswer> {
+  const started = Date.now();
   const completion = await client.chat.completions.create({
     model,
     temperature: 0.2,
@@ -185,6 +233,7 @@ async function generateViaOpenAICompatible(
     ],
   });
   const content = completion.choices[0]?.message.content ?? "{}";
+  checkQwen(provider, started, completion.choices[0]?.message.content ?? "", completion.choices[0]?.finish_reason);
   return {
     answer: coerceAnswer(extractJson(content)),
     usage: tokenUsage(
@@ -261,7 +310,7 @@ export async function generateAnswer(
   }
   if (provider === "qwen") {
     const client = openAICompatibleClient(provider, env);
-    return generateViaOpenAICompatible(query, sources, client, env.ragQwenModel, conversation, qwenReasoning("qwen", env));
+    return generateViaOpenAICompatible(query, sources, client, env.ragQwenModel, conversation, qwenReasoning("qwen", env), "qwen");
   }
   if (provider === "openrouter") {
     const client = openAICompatibleClient(provider, env);
