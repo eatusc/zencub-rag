@@ -2,6 +2,11 @@
 
 Notable changes to this project. Routine fixes and refactors are not listed.
 
+## 2026-12-13
+
+### Added
+- Local Qwen answers that are empty, truncated or not valid JSON now page Telegram (once per 12 hours). Reporting uses `agent-library`'s `qwen-quality.py`; `QWEN_QUALITY_SCRIPT` overrides its path and `QWEN_QUALITY_DISABLE=1` turns it off.
+
 ## 2026-12-11
 
 ### Changed
